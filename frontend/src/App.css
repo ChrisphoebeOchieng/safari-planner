@@ -3325,3 +3325,53 @@
     height: 180px;
   }
 }
+
+
+/* Conversational travel assistant */
+.safari-assistant__chat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 18px 0 4px;
+}
+
+.safari-assistant__message {
+  width: fit-content;
+  max-width: 85%;
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.safari-assistant__message p {
+  margin: 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.safari-assistant__message--assistant {
+  align-self: flex-start;
+  background: var(--background, var(--cream));
+  color: var(--text);
+}
+
+.safari-assistant__message--user {
+  align-self: flex-end;
+  border-color: var(--olive);
+  background: var(--olive);
+  color: white;
+}
+
+.safari-assistant__form textarea {
+  min-height: 58px;
+}
+
+@media (max-width: 600px) {
+  .safari-assistant__message {
+    max-width: 94%;
+  }
+}

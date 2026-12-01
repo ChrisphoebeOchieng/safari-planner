@@ -102,7 +102,12 @@ function App() {
   const [recommendationsLoading, setRecommendationsLoading] = useState(false);
   const [recommendationsError, setRecommendationsError] = useState('');
   const [assistantInput, setAssistantInput] = useState('');
-  const [assistantResponse, setAssistantResponse] = useState(null);
+  const [assistantMessages, setAssistantMessages] = useState([
+    {
+      role: 'assistant',
+      content: 'Hi! I’m your Safari Planner travel companion. Ask me anything about exploring Kenya, planning an itinerary, or choosing your next destination.',
+    },
+  ]);
   const [assistantLoading, setAssistantLoading] = useState(false);
   const [assistantError, setAssistantError] = useState('');
 
@@ -1461,24 +1466,50 @@ function App() {
                   </p>
                 </div>
 
+                <div className="safari-assistant__chat" aria-live="polite">
+                  {assistantMessages.map((message, index) => (
+                    <div
+                      className={`safari-assistant__message safari-assistant__message--${message.role}`}
+                      key={`${message.role}-${index}`}
+                    >
+                      <p>{message.content}</p>
+                    </div>
+                  ))}
+
+                  {assistantLoading && (
+                    <div className="safari-assistant__message safari-assistant__message--assistant">
+                      <p>Thinking...</p>
+                    </div>
+                  )}
+                </div>
+
                 <form
                   className="safari-assistant__form"
                   onSubmit={async (event) => {
                     event.preventDefault();
-                    if (!assistantInput.trim() || assistantLoading) return;
 
+                    const message = assistantInput.trim();
+                    if (!message || assistantLoading) return;
+
+                    const previousMessages = assistantMessages;
+
+                    setAssistantMessages([
+                      ...previousMessages,
+                      { role: 'user', content: message },
+                    ]);
+                    setAssistantInput('');
                     setAssistantLoading(true);
                     setAssistantError('');
-                    setAssistantResponse(null);
 
                     try {
                       const response = await fetch(
-                        `${API_BASE_URL}/assistant`,
+                        `${API_BASE_URL}/assistant/chat`,
                         {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
-                            message: assistantInput.trim(),
+                            message,
+                            history: previousMessages.slice(-20),
                           }),
                         }
                       );
@@ -1487,11 +1518,14 @@ function App() {
 
                       if (!response.ok) {
                         throw new Error(
-                          result.error || 'Unable to process your request.'
+                          result.error || 'Unable to send your message.'
                         );
                       }
 
-                      setAssistantResponse(result);
+                      setAssistantMessages((currentMessages) => [
+                        ...currentMessages,
+                        { role: 'assistant', content: result.reply },
+                      ]);
                     } catch (error) {
                       setAssistantError(
                         error.message === 'Failed to fetch'
@@ -1506,8 +1540,8 @@ function App() {
                   <textarea
                     value={assistantInput}
                     onChange={(event) => setAssistantInput(event.target.value)}
-                    placeholder="e.g. I want a 4-day wildlife safari with a budget of KES 60,000..."
-                    rows={3}
+                    placeholder="Ask about destinations, budgets, itineraries or travel in Kenya..."
+                    rows={2}
                     maxLength={2000}
                     required
                   />
@@ -1515,7 +1549,7 @@ function App() {
                     type="submit"
                     disabled={assistantLoading || !assistantInput.trim()}
                   >
-                    {assistantLoading ? 'Planning your safari...' : 'Find my safari'}
+                    {assistantLoading ? 'Thinking...' : 'Send message'}
                     <Icon name="arrowRight" size={17} />
                   </button>
                 </form>
@@ -1526,68 +1560,6 @@ function App() {
                   </p>
                 )}
 
-                {assistantResponse && (
-                  <div className="safari-assistant__response" aria-live="polite">
-                    <p>{assistantResponse.message}</p>
-
-                    <div className="safari-assistant__preferences">
-                      {assistantResponse.preferences.travel_style && (
-                        <span>{assistantResponse.preferences.travel_style}</span>
-                      )}
-                      <span>{assistantResponse.preferences.duration_days} days</span>
-                      {assistantResponse.preferences.budget !== null && (
-                        <span>
-                          KES {Number(
-                            assistantResponse.preferences.budget
-                          ).toLocaleString('en-KE')}
-                        </span>
-                      )}
-                    </div>
-
-                    {assistantResponse.recommendations.length > 0 && (
-                      <div className="safari-assistant__results">
-                        {assistantResponse.recommendations.map((destination) => (
-                          <article
-                            className="safari-assistant__destination"
-                            key={destination.id}
-                          >
-                            <img
-                              src={destination.image_url || heroImage}
-                              alt={destination.name}
-                              onError={(event) => {
-                                event.currentTarget.onerror = null;
-                                event.currentTarget.src = heroImage;
-                              }}
-                            />
-                            <div>
-                              <span>{destination.category}</span>
-                              <h4>{destination.name}</h4>
-                              <p>{destination.region}, Kenya</p>
-                              <strong>
-                                {destination.estimated_total_cost_kes
-                                  ? `KES ${Number(destination.estimated_total_cost_kes).toLocaleString('en-KE')} estimated total`
-                                  : 'Cost estimate unavailable'}
-                              </strong>
-                              <ul>
-                                {destination.reasons.map((reason) => (
-                                  <li key={reason}>{reason}</li>
-                                ))}
-                              </ul>
-                              <button
-                                type="button"
-                                onClick={() => navigate(
-                                  `/destinations/${destination.id}`
-                                )}
-                              >
-                                Explore destination
-                              </button>
-                            </div>
-                          </article>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
               </section>
 
               <form

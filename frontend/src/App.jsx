@@ -185,12 +185,26 @@ function App() {
   }, []);
 
 
-  const [trip, setTrip] = useState({
+  const defaultTrip = {
     destination: '',
     startDate: '',
     endDate: '',
     travelStyle: 'Wildlife & Safari',
     budget: '',
+  };
+
+  const [trip, setTrip] = useState(() => {
+    try {
+      const pendingTrip = JSON.parse(
+        sessionStorage.getItem('safari_planner_pending_trip') || 'null'
+      );
+
+      return pendingTrip && typeof pendingTrip === 'object'
+        ? { ...defaultTrip, ...pendingTrip }
+        : defaultTrip;
+    } catch {
+      return defaultTrip;
+    }
   });
 
   // ADDED: Track API submission state and the response from Flask.
@@ -481,6 +495,19 @@ function App() {
       return;
     }
 
+    if (!authToken) {
+      sessionStorage.setItem(
+        'safari_planner_pending_trip',
+        JSON.stringify(trip)
+      );
+      setAuthMode('register');
+      setAuthError(
+        'Create an account or sign in to save your trip to My Trips.'
+      );
+      navigate('/register');
+      return;
+    }
+
     setIsSaving(true);
     setSubmitted(false);
     setError("");
@@ -662,7 +689,19 @@ function App() {
       setAuthToken(result.access_token);
       setCurrentUser(result.user);
       setAuthForm({ full_name: '', email: '', password: '' });
-      navigate(result.user?.role === 'admin' ? '/admin' : '/my-trips');
+      const hasPendingTrip = Boolean(
+        sessionStorage.getItem('safari_planner_pending_trip')
+      );
+
+      sessionStorage.removeItem('safari_planner_pending_trip');
+
+      navigate(
+        result.user?.role === 'admin'
+          ? '/admin'
+          : hasPendingTrip
+            ? '/plan-trip'
+            : '/my-trips'
+      );
     } catch (err) {
       setAuthError(
         err.message === 'Failed to fetch'
